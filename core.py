@@ -8,30 +8,9 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-def resolve_verapdf() -> Path:
-    tools = get_tools_dir()
-    if tools:
-        bundled = tools / "verapdf" / "verapdf.bat"
-        if bundled.exists():
-            return bundled
-
-    # Generic fallbacks (no hardcoded username)
-    candidates = [
-        Path.home() / "verapdf" / "verapdf.bat",
-        Path(shutil.which("verapdf.bat") or ""),
-        Path(shutil.which("verapdf") or ""),
-    ]
-    for c in candidates:
-        if str(c) and c.exists():
-            return c
-
-    raise FileNotFoundError(
-        "verapdf.bat not found. Make sure tools\\verapdf is bundled or veraPDF is installed."
-    )
-
 
 def get_tools_dir() -> Path | None:
-    """Return bundled tools dir when running from PyInstaller or local tools/."""
+    """Return bundled tools dir in PyInstaller mode or local tools/ in dev mode."""
     if getattr(sys, "frozen", False):
         base = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
         for cand in (base / "tools", Path(sys.executable).parent / "tools"):
@@ -42,17 +21,19 @@ def get_tools_dir() -> Path | None:
     return cand if cand.exists() else None
 
 
-def resolve_npx() -> Path:
+def resolve_fynepdf() -> Path:
     tools = get_tools_dir()
     if tools:
-        bundled = tools / "node" / "npx.cmd"
-        if bundled.exists():
-            return bundled
-    for name in ("npx.cmd", "npx"):
-        found = shutil.which(name)
-        if found:
-            return Path(found)
-    raise FileNotFoundError("npx not found. Install Node.js or bundle tools\\node\\npx.cmd.")
+        exe = tools / "fynepdf" / "fynepdf-pdfa.exe"
+        if exe.exists():
+            return exe
+    # Fallback if someone runs from source without bundled tools
+    found = shutil.which("fynepdf-pdfa.exe") or shutil.which("fynepdf-pdfa")
+    if found:
+        return Path(found)
+    raise FileNotFoundError(
+        "fynepdf-pdfa.exe not found. Ensure tools\\fynepdf is bundled."
+    )
 
 
 def resolve_verapdf() -> Path:
@@ -63,20 +44,21 @@ def resolve_verapdf() -> Path:
             return bundled
 
     candidates = [
-        DEFAULT_VERAPDF_DIR / "verapdf.bat",
+        Path.home() / "verapdf" / "verapdf.bat",
         Path(shutil.which("verapdf.bat") or ""),
         Path(shutil.which("verapdf") or ""),
     ]
     for c in candidates:
         if str(c) and c.exists():
             return c
+
     raise FileNotFoundError(
-        "verapdf.bat not found. Check please!."
+        "verapdf.bat not found. Ensure tools\\verapdf is bundled or veraPDF is on PATH."
     )
 
 
-def build_env(npx_path: Path) -> dict[str, str]:
-    """Build env with bundled JRE + node dir on PATH when available."""
+def build_env(fynepdf_path: Path) -> dict[str, str]:
+    """Build env with bundled JRE on PATH when available."""
     env = os.environ.copy()
     extra_paths: list[str] = []
 
@@ -86,10 +68,6 @@ def build_env(npx_path: Path) -> dict[str, str]:
         if (jre / "bin" / "java.exe").exists():
             env["JAVA_HOME"] = str(jre)
             extra_paths.append(str(jre / "bin"))
-
-    node_dir = npx_path.parent
-    if node_dir.exists():
-        extra_paths.append(str(node_dir))
 
     if extra_paths:
         env["PATH"] = os.pathsep.join(extra_paths) + os.pathsep + env.get("PATH", "")
@@ -196,7 +174,6 @@ def convert_and_verify(
 ) -> dict:
     """
     Convert input (PDF/Word) to PDF/A-{part}b and verify with veraPDF.
-    Returns a dict with keys: success, compliant, output_pdf, failed_rules, ...
     """
     input_file = Path(input_file)
     output_file = Path(output_file)
@@ -204,25 +181,23 @@ def convert_and_verify(
     if not input_file.exists():
         raise FileNotFoundError(f"Input not found: {input_file}")
 
-    npx_path = resolve_npx()
+    fynepdf_path = resolve_fynepdf()
     verapdf_path = resolve_verapdf()
-    env = build_env(npx_path)
+    env = build_env(fynepdf_path)
 
     output_file.parent.mkdir(parents=True, exist_ok=True)
     pdf_input = ensure_pdf(input_file, output_file.parent, log=log)
 
-    # 1) Convert with fynepdf-pdfa
+    # 1) Convert with standalone fynepdf-pdfa.exe
     conv_cmd = [
-        str(npx_path),
-        "--yes",
-        "fynepdf-pdfa",
+        str(fynepdf_path),
         str(pdf_input.resolve()),
         str(output_file.resolve()),
         "--part",
         str(part),
     ]
     log(f"🔄 Converting {input_file.name} -> PDF/A-{part}b ...")
-    conv_res = _run(conv_cmd, cwd=str(npx_path.parent), env=env)
+    conv_res = _run(conv_cmd, cwd=str(fynepdf_path.parent), env=env)
 
     conv_json = _parse_json_loose(conv_res.stdout)
     if conv_json is not None:
@@ -254,8 +229,6 @@ def convert_and_verify(
     vdata = _parse_json_loose(v_res.stdout)
     compliant, failed = _extract_verapdf(vdata)
 
-    # Fallback to return code if JSON couldn't be parsed:
-    # veraPDF: 0 = compliant, 1 = not compliant, 2 = error
     if compliant is None and v_res.returncode in (0, 1):
         compliant = v_res.returncode == 0
 
