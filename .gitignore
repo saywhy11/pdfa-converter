@@ -1,0 +1,27 @@
+﻿# Environments
+.venv/
+envs/
+
+# Build artifacts
+build/
+dist/
+*.spec
+*.zip
+
+# Bundled third-party binaries (too large for git)
+tools/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Test / sample files
+test_output/
+sample.pdf
+sample.docx
+sample_*.pdf
+
+word_sample.docx
+
+test_step2.py
