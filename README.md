@@ -1,7 +1,10 @@
 ﻿# PDF/A-2b / 3b Converter + veraPDF Validator
 
-A small, free, offline and safe Windows desktop app that converts normal PDFs (and Word `.doc`/`.docx`) to compliant **PDF/A-2b** or **PDF/A-3b**, then verifies the result with **veraPDF**.
+## A small, free, offline and safe Windows desktop app that converts normal PDFs (and Word `.doc`/`.docx`) to compliant **PDF/A-2b** or **PDF/A-3b**, then verifies the result with **veraPDF**.
+### ⬇️ [Download PDFAConverter-windows-x64.zip](https://github.com/saywhy11/pdfa-converter/releases/latest/download/PDFAConverter-windows-x64.zip)
+### 📦 [View all Releases](https://github.com/saywhy11/pdfa-converter/releases/latest)
 
+> **Important:** Download from the **Releases link above**, not the green `<> Code → Download ZIP` button. The Code ZIP contains only source code and does not include `PDFAConverter.exe` or the bundled tools.
 ## You are welcome to verify the privacy safety of this app from its sauce code on GitHub.
 
 ## Features
